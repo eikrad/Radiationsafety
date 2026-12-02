@@ -4,6 +4,66 @@ Weekly dependency and health checks for the Radiationsafety RAG project.
 
 ---
 
+## 2026-12-02
+
+> **Open PRs (`gh api repos/eikrad/Radiationsafety/pulls`):** all Dependabot and all targeting `staging`. None of their packages is touched here. CI per head commit (`check-runs`):
+> - **#234** `vite` 8.3.8 -> 8.4.0 (minor) -- all 8 checks green (incl. visual, e2e, docker). Looks safe to merge. 8.4.1 is already out, so Dependabot will rebase it or open a follow-up.
+> - **#215** `@testing-library/user-event` 14.6.9 -> 14.6.10 (patch) -- all 8 checks green, safe to merge. 14.6.14 is out.
+> - **#225** `@testing-library/jest-dom` 7.0.1 -> 8.0.0 (**major**) -- all 8 checks green, so CI raises no objection. The owner decides.
+> - **#214** `@playwright/test` 1.64.1 -> 1.65.1 -- **`visual` still fails** (so `test` fails). The job log says: "current: mcr.microsoft.com/playwright:v1.64.0-noble, required: v1.65.1-noble". The PR is not mergeable as is. It needs the image tag raised in `ci.yml` and in the `test:visual:*` scripts in `frontend/package.json`, plus probably new baselines. 1.65.2 is now the latest version.
+
+### Checks performed
+- `git fetch origin staging`; branch `claude/modest-faraday-c12sgw` created from `origin/staging` (`4dcd318`, "build(frontend): upgrade TypeScript to 7"). No remote copy of the branch existed.
+- Recent CI: `staging` push run #855 on `4dcd318` **success**. Dependabot update jobs #116-#118 (Nov 30) succeeded. Weekly Security Audit #19 on `master` (Nov 30) **success**. No open `security-audit` issue.
+- Baseline **before changes** (mirrors `ci.yml`, Node 22.23.5, Python 3.12, uv 0.11.32): `uv sync`; `uv run pytest tests/ -n auto` -> **753 passed**. `pre-commit run --all-files`, `ruff`, `black --check`, `isort --check` and `mypy api/main.py api/rate_limit.py tests/test_api.py --follow-imports=skip` are clean. Frontend: `npm ci`, `lint` (Oxlint, 0 diagnostics), `build` (`tsc` 7 + vite) and `test:coverage` -> **78 passed (10 files)**. **Nothing is broken on `staging`.** The TypeScript 7 / Oxlint switch from 2026-11-26 is fine.
+- Playwright E2E, visual and docker-integration jobs were **not run** in the sandbox, because the proxy blocks browser downloads and there is no Docker. CI runs them.
+- Security: `uvx pip-audit --path .venv/lib/python3.12/site-packages` (pip-audit 2.10.1); `npm -C frontend audit`. **No Rust part** (no `Cargo.toml`), so `cargo audit` does not apply.
+- Outdated: `uv lock --upgrade --dry-run`, `npm -C frontend outdated`.
+
+### Security findings
+**`npm -C frontend audit`** -- **0 vulnerabilities**, before and after.
+
+**`pip-audit`** -- **5 findings in 1 package**, the same before and after. Nothing new this week:
+
+| Package | Version | Fix | Resolution |
+|---|---|---|---|
+| `chromadb` | 1.5.9 (latest on PyPI) | none upstream | Not fixable. PYSEC-2026-311, -3813, -3814, -3815 concern the HTTP server. This project only uses the embedded `PersistentClient`. |
+
+Carry-over items re-checked: the docling, Pillow, soupsieve, filelock, oauthlib and virtualenv advisories were all cleared on 2026-11-26 and have not come back. `soupsieve` 4.1.4, `filelock` 4.3.2 and `virtualenv` 21.15.14 move up another patch this week.
+
+### Dependency updates
+**Python** (`uv.lock` only, `pyproject.toml` unchanged, one batched `uv lock --upgrade-package ...`. No package outside the list moved, apart from two new transitive packages):
+- langchain/langgraph set: `langchain-core` 1.8.4->1.8.5, `langgraph` 1.2.24->1.2.25, `langchain-google-genai` 4.5.3->4.5.4. `langsmith` stays at 0.14.17, because langchain-core 1.8.5 does not require 0.16.
+- LLM clients: `openai` 3.60.0->3.62.2, `httpx2`/`httpcore2` 2.16.2->2.17.0 (the transport of openai 3 / google-genai 3), `ollama` 0.6.3->0.6.4, `google-auth` 2.63.1->2.63.2.
+- Ingestion: `docling`/`docling-slim` 2.154.0->2.156.0, `docling-core` 2.108.0->2.109.0, `transformers` 5.24.1->5.25.1, `lxml` 6.1.3->6.2.1, `pandas` 3.1.1->3.1.2, `soupsieve` 4.1.4, `filelock` 4.3.2. **New transitive packages:** `kernels` 0.19.1 (Hugging Face kernel hub, now a dependency of transformers 5.25) and `tomlkit` 0.15.3 (needed by `kernels`). Both are pure loaders and are not imported by project code.
+- Server and other: `uvicorn` 0.54.0->0.55.0, `grpcio` 1.85.4->1.86.0, `opentelemetry-*` 1.45.2->1.45.3 / 0.66b2->0.66b3, `bcrypt` 5.1.0, `mail-parser` 4.13.0, `xlsxwriter` 3.3.5, `regex`, `platformdirs`, `python-discovery`.
+- Dev: `coverage` 7.18.0, `faker` 40.69.0, `virtualenv` 21.15.14.
+
+**Frontend** (`package.json` floors raised to the lockfile, no range widened): `@vitejs/plugin-react` 6.3.0->6.3.1 (with `@rolldown/pluginutils` 1.1.1; it still uses the existing `vite` 8.3.8). `oxlint` 1.95.0->**1.96.0**: the exact pin is kept and moved on purpose. Its output is identical: 0 diagnostics, 15 rules, 34 files. `npm install` dropped the `libc` fields of the eight `@oxlint/binding-linux-*` entries from the lockfile, although the registry still lists them. They were restored from the old lockfile, so `npm ci` still installs only the matching glibc/musl binary. `npm ls` is clean. Left to Dependabot: `vite` (#234), `@testing-library/user-event` (#215), `@testing-library/jest-dom` (#225) and `@playwright/test` (#214; pinned for the visual snapshots).
+
+### Major versions and 0.x minors - flagged, NOT applied
+| Package | Current | Available | Why held back |
+|---|---|---|---|
+| `cryptography` (transitive, via `google-auth`) | 50.0.2 | 51.0.0 | **New major this week.** pip-audit flags nothing in 50.0.2. Comes in when `google-auth` needs it, or by owner decision |
+| `httpx` (via chromadb, langchain-core, mistralai, ollama, langgraph-sdk, docling; dev dependency) | 0.28.1 | 0.29.0 | **New 0.x minor** (may break). Used by everything except openai/google-genai. Needs a deliberate check together with those clients |
+| `langsmith` | 0.14.17 | 0.16.6 | 0.x minor, not required by `langchain-core` 1.8.5 |
+| `typer` (via chromadb, docling-core) | 0.26.8 | 0.29.3 (0.27.3 resolvable) | 0.x minor, CLI-only for those packages |
+| `uuid-utils` (via langchain-core/langsmith) | 0.19.0 | 0.20.0 / 1.3.0 | 0.x minor / major, transitive. Moves with the langsmith upgrade |
+| `@testing-library/jest-dom` | 7.0.1 | 8.0.0 | Dependabot #225, CI green. The owner decides |
+| `@playwright/test` | 1.64.1 (pinned) | 1.65.2 | Not a major, but it needs the Docker image tag and baselines raised together (#214) |
+
+### Owner attention
+- **#234 and #215 are green and look safe to merge.** #225 (jest-dom 8, major) is also green.
+- **#214** needs a manual fix: raise the image tag `v1.64.0-noble` -> `v1.65.x-noble` in `ci.yml` and `frontend/package.json`, then `npm -C frontend run test:visual:update`. Better to target 1.65.2 directly.
+- `chromadb` 1.5.9 is still the only pip-audit finding, with no upstream fix.
+
+### Post-change verification
+`uv sync`; `pytest -n auto` **753 passed**. `pre-commit run --all-files`, `ruff`, `black --check`, `isort --check` and `mypy` are clean. Imports of `langchain`, `langchain_core` 1.8.5, `langgraph`, `langchain_openai`, `langchain_google_genai`, `langchain_mistralai`, `langchain_ollama`, `langchain_chroma`, `langchain_text_splitters`, `fastapi`, `transformers` 5.25.1, `docling` (incl. `DocumentConverter`), `chromadb`, `openai` 3.62.2, `httpx2`, `api.main` and `graph.graph` work. Frontend: `npm ci`, `lint`, `build` and `test:coverage` (**78 passed, 10 files**) are clean, and `npm audit` reports **0 vulnerabilities**. `pip-audit` is unchanged (5 in `chromadb`).
+**Not verified here:** live LLM/embedding calls with real keys; a docling re-ingestion with 2.156 (the patch-level chunking change is not expected to matter, and the search index is unaffected until re-ingestion); CI's e2e/visual/docker jobs.
+Changed files: `uv.lock`, `frontend/package.json`, `frontend/package-lock.json`, `docs/maintenance.md`. No environment variables added, so `.env.example` is unchanged.
+
+---
+
 ## 2026-11-26 -- major updates (owner decision on #229)
 
 The owner approved the majors flagged on 2026-11-25. They were applied on top of #229. Only `typescript` 7 is still blocked.
