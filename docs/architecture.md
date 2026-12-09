@@ -192,7 +192,7 @@ flowchart TD
         C2[Danish XML<br/>chunks along §, Stk., items, table rows<br/>≤1500 chars + law › chapter › § header]
     end
 
-    CHUNK --> EMBED[Embeddings<br/>Scaleway or Gemini]
+    CHUNK --> EMBED[Embeddings<br/>Scaleway, Gemini or local Ollama]
     EMBED --> CHROMA
 
     subgraph CHROMA [Chroma .chroma/ - suffix per embedding model]
@@ -237,7 +237,7 @@ its own companion lock, pending-write, and versions files.
 ### Key ingestion facts
 
 - **Commands:** `uv run python ingestion.py` (full), `--dk-only` (rebuild only the Danish collection), `--reembed-from <provider>` (embed the existing chunks of that provider's collections with the configured `EMBEDDING_PROVIDER`, without re-parsing documents).
-- **Collection names:** Gemini uses the plain names `radiation-iaea` / `radiation-dk-law`; Scaleway uses `-scw-<model>` suffixes (default `bge-multilingual-gemma2`); Ollama uses `-ollama`.
+- **Collection names:** Gemini uses the plain names `radiation-iaea` / `radiation-dk-law`; Scaleway uses `-scw-<model>` suffixes (default `bge-multilingual-gemma2`); Ollama uses `-ollama-<model>` (default `bge-m3`, see below).
 - **Embeddings follow `EMBEDDING_PROVIDER`** (Scaleway by default, Gemini optional), independently of the answering model; each provider/model has its own collections.
 - Changing `LLM_PROVIDER` (Scaleway / Gemini / OpenAI / Mistral for *generation*) does **not** require re-ingestion.
 - **PDFs are read with docling**; if it fails on its default device (e.g. a GPU held by a local model), once more on the CPU. If it fails there too, ingestion stops before any collection is emptied, unless `--allow-pypdf-fallback` / `INGEST_ALLOW_PYPDF_FALLBACK=true` lets pypdf index the plain text. Every PDF not read as usual (on the CPU, as plain text, skipped, fewer than 100 characters per page) is listed at the end of the run, in the upload message and, for an ingestion started from the Documents panel, in `GET /ingest/status` and the panel.
