@@ -326,6 +326,18 @@ questions are still skipped; an entirely disjoint selection is an error.
 `--no-history` does not bypass these checks. Rescoring does not modify the
 original outputs, archive, or metadata.
 
+## Scoring another system's answers
+
+`eval.score_external` judges answers written by a system outside this project (for example an agent that reads text files instead of searching the index) with the same golden facts, judge prompts and pass rule as a run of the RAG workflow, so the two can be compared.
+
+```bash
+uv run python scripts/export_markdown.py                               # the indexed documents as Markdown, in export/markdown/
+uv run python -m eval.score_external ANSWERS.jsonl --check             # check the file only: no judge, no cost
+uv run python -m eval.score_external ANSWERS.jsonl --label my-system --model <model> --system "<name>"
+```
+
+`ANSWERS.jsonl` holds one JSON object per question with `id`, `answer`, the `quotes` it relied on (`file`, `quote`) and, optionally, the `trace` of what it read plus `tokens_in`, `tokens_out` and `seconds`. The context the answer is judged against is rebuilt from the trace (file and line ranges are read from `export/markdown/`, or `--corpus`); without a usable trace the quotes stand in for it. The default question set is the `confirm` split of `eval/data/golden_test.json` (`--golden`, `--split`). The run is recorded in the history like any other unless `--no-history` is given; a second judge can then be applied with `run_eval --rescore`. The module docstring describes the input format in full.
+
 ## Run history
 
 Every finished run records what it tested, so a score change can be traced to a cause:
