@@ -1,8 +1,8 @@
 # Stage 1: build frontend
 # npm ci downloads with Node's own CA store; 22.23.4 is the first Node 22 that distrusts the
-# eMudhra intermediates compromised in October 2026. Pinned, so a cached older node:22-alpine
-# cannot build the image.
-FROM node:22.23.4-alpine AS build
+# eMudhra intermediates compromised in October 2026. Pinned (to that or a newer release), so a
+# cached older node:22-alpine cannot build the image.
+FROM node:22.24.0-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

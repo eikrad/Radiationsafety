@@ -28,6 +28,7 @@ CI runs these (plus E2E, visual and Docker checks) on push and on pull requests.
 
 - **Formatting:** `black .` and `isort .` (config in `pyproject.toml`).
 - **Linting / type checking:** `uv run ruff check .` for the whole codebase. `mypy` is intentionally scoped in CI to `api/main.py api/rate_limit.py tests/test_api.py --follow-imports=skip`; run the same command locally before submitting changes to those files.
+- **Frontend:** `npm -C frontend run lint` ([Oxlint](https://oxc.rs/docs/guide/usage/linter), rules in `frontend/.oxlintrc.json`) and `npm -C frontend run typecheck` (`tsc --noEmit`; `npm run build` runs it first). CI runs lint and build.
 - **Pre-commit hook (recommended):**
   - Install once per clone: `uv run pre-commit install`
   - Run manually on all files: `uv run pre-commit run --all-files`
