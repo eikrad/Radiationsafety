@@ -4,6 +4,56 @@ Weekly dependency and health checks for the Radiationsafety RAG project.
 
 ---
 
+## 2026-12-23
+
+**Summary:** the app on `staging` works. One thing was broken: the weekly security audit could never report a vulnerability (fixed). One new advisory (`pillow`, no release with a fix, not reachable here). The `orjson` advisories still have no upstream fix and wait for the owner's decision.
+
+### Checks performed
+- Branch `claude/modest-faraday-w6c6u3` started from `origin/staging` (`46960b3`). CI on `staging` is green; the Weekly Security Audit runs of Dec 15 and Dec 21 "passed" (see below for what that was worth).
+- Baseline **before changes** (Node 22.24.0, Python 3.12): 753 backend tests, pre-commit, `ruff`, `black`, `isort`, `mypy`, frontend lint, build and 78 unit tests all green.
+- `pip-audit` on the environment, `npm audit`, `uv lock --upgrade --dry-run`, `npm outdated`, release notes of the server packages, Docker tags and GitHub Action tags.
+- Versions published on the day of the run (Dec 23) were left out.
+
+### Fixed: the weekly audit never reported anything
+Both audit steps in `.github/workflows/weekly-audit.yml` ran `REPORT=$(audit ...) || true` and then `STATUS=$?`. That is the status of `|| true`, always 0, so `has_vulns` was always `false` and no issue was ever opened. The same bug was fixed earlier in bandsearch-app. Checked by running the Python step from the old and the new file against the current lockfile: `has_vulns=false` before, `true` after.
+**Consequence:** once this is on `master`, the Monday run opens (and then keeps updating) one `security-audit` issue, because the findings below have no upstream fix.
+
+### Security findings
+`npm audit`: 0. `pip-audit`: 9 advisories in 3 packages, the same before and after the updates.
+
+| Package | Status |
+|---|---|
+| `pillow` 13.0.0 (via docling) | **New**, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, moderate: `ImageMath` divide or modulo by -1 on a crafted image crashes the process. Fixed in Pillow's repository, not yet released. No installed package except Pillow itself refers to `ImageMath`, so it is not reachable here. |
+| `orjson` 3.13.0 (via chromadb, langsmith, langgraph-sdk) | PYSEC-2026-4403 to -4406, still **no fixed release**. Trail of Bits rates them critical in general; exposure here is low (see 2026-12-16). Decision below. |
+| `chromadb` 1.5.9 | Four advisories for the HTTP server, no fix. This project uses the embedded client only. |
+
+### Updates
+- **Python** (`uv.lock` only): `fastapi` 0.168.4, `starlette` 1.11.2, `python-multipart` 0.0.37, `openai` 3.75.0, `google-genai` 3.12.0, `huggingface-hub` 2.8.0, `jiter` 0.21.0, `pypdf` 7.4.2, `pypdfium2` 5.16.0, `langgraph-checkpoint` 4.4.2, `protobuf` 7.37.1, `opentelemetry-*` 1.46.2 / 0.67b2, `filelock` 4.7.0, `platformdirs` 4.16.0, `pybase64`, `pygments`, `regex`, `soupsieve`, `xlsxwriter`, `cuda-pathfinder`; dev: `ruff` 0.17.8, `virtualenv` 21.19.0, `faker`, `python-discovery`.
+  - Behaviour changes checked: `starlette` 1.11.2 no longer backtracks on several parameters in one path segment (`/{a}-{b}`), which this API does not use. `python-multipart` 0.0.35 adds size limits for form *fields*; the upload form has one short field (`folder`).
+- **Frontend**: `typescript` 7.0.2 -> 7.1.2 (stricter conditional types; no new errors), `vite` 8.4.5, `@vitejs/plugin-react` 6.4.0, `oxlint` 1.99.0 (exact pin kept), `@testing-library/user-event` 14.6.15 (**replaces Dependabot #215**, which has merge conflicts). The `libc` fields that npm drops from the lockfile were restored.
+
+### Not applied
+| Package | Now -> available | Why |
+|---|---|---|
+| **orjson -> meteorjson**: `langchain-core`, `langgraph`, `langgraph-sdk`, `langsmith`, `langchain` | 1.9.3 / 1.3.1 / 0.4.15 / 0.14.17 / 1.5.3 -> 1.9.6 / 1.3.6 / 0.4.17 / 0.18.2 / 1.7.1 | **Owner decision, recommended.** Adds a temporary fork (fixes promised until 2027-05-31). It now also blocks `langchain-openai` > 1.8.8, `langchain-google-genai` 4.6.1 and `langchain-mistralai` 1.2.1, which need `langchain-core` >= 1.9.4. |
+| `cryptography` | 50.0.2 -> 51.0.1 | Major; no advisory for 50.0.2 |
+| `flatbuffers`, `uuid-utils` | 25 -> 26, 0.19 -> 1.3 | Major, transitive |
+| `httpx`, `typer`, `zstandard` | 0.28 -> 0.29, 0.26 -> 0.27, 0.25 -> 0.26 | 0.x minors, may break |
+| `langgraph-prebuilt` | 1.1.3 -> 1.2.0 | `langgraph` 1.3.2 caps it below 1.2.0 |
+| `torch` + CUDA libraries | 2.15 -> 2.16 | Large, days old, only used for ingestion; needs a real ingestion run |
+| `docling`, `mail-parser`, `httpx2`, `jsonpointer` | patch/minor | Published today |
+| `@playwright/test` | 1.64.1 -> 1.66.1 | Needs the Docker image tag and new screenshots in the same change; Dependabot #214 fails `visual` for that reason and has conflicts |
+| `astral-sh/setup-uv` | v7 -> 10.4.2 | Three majors. The project publishes no floating `v8`-`v10` tags, so the workflow would have to pin an exact version. v7 still works |
+| `uv` in the Dockerfile | 0.12.10 -> 0.14.0 | 0.x minors; needs an image build |
+
+### Correction to the 2026-12-16 entry
+It lists `langchain-openai` 1.8.10 and `langchain-mistralai` 1.2.1 as applied. The lockfile has 1.8.8 and 1.2.0; those releases need the meteorjson switch.
+
+### Verification
+After the changes: 753 backend tests, all linters and `mypy`, `uv pip check`, imports of the main packages, frontend lint, build and 78 unit tests green. Not verified here: live model calls, a docling ingestion run, and the Docker, e2e and visual jobs (CI runs those).
+
+---
+
 ## 2026-12-16
 
 > **Open PRs (`gh api repos/eikrad/Radiationsafety/pulls`):** all target `staging`. None of their packages is touched here. CI per head commit (`check-runs`):
