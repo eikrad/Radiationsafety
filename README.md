@@ -87,6 +87,8 @@ The backend image contains no `documents/` folder, so build or rebuild the index
 
 ### 2b. Run locally (development)
 
+The UI needs [Node.js](https://nodejs.org/) 22.22.2+ or 24.15+ with npm.
+
 ```bash
 uv run uvicorn api.main:app --reload --port 8000     # backend
 npm -C frontend install && npm -C frontend run dev    # UI with hot reload
