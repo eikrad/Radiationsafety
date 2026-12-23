@@ -32,8 +32,8 @@ jobs:
         id: py
         run: |
           pip install pip-audit --quiet
-          REPORT=$(pip-audit -r /tmp/reqs.txt --format columns 2>&1) || true
-          STATUS=$?
+          STATUS=0
+          REPORT=$(pip-audit -r /tmp/reqs.txt --format columns 2>&1) || STATUS=$?
           {
             echo "report<<PYEOF"
             echo "$REPORT"
@@ -58,8 +58,8 @@ jobs:
         id: npm
         working-directory: frontend
         run: |
-          REPORT=$(npm audit 2>&1) || true
-          STATUS=$?
+          STATUS=0
+          REPORT=$(npm audit 2>&1) || STATUS=$?
           {
             echo "report<<NPMEOF"
             echo "$REPORT"
