@@ -4,6 +4,50 @@ Weekly dependency and health checks for the Radiationsafety RAG project.
 
 ---
 
+## 2026-12-30
+
+**Summary:** nothing broken on `staging`. No new advisories; the three known ones (`orjson`, `pillow`, `chromadb`) still have no fixed release. Routine updates only.
+
+### Checks performed
+- Branch `claude/modest-faraday-f78h5u` started from `origin/staging` (`7713429`), whose CI is green.
+- Baseline **before changes** (Node 22.24.0, Python 3.12): 753 backend tests, pre-commit, `ruff`, `black`, `isort`, `mypy`, frontend lint, build and 78 unit tests all green.
+- `pip-audit`, `npm audit`, `uv lock --upgrade --dry-run`, `npm outdated`, FastAPI and Oxlint release notes. Versions published on the day of the run were left out.
+- The Weekly Security Audit on `master` "passed" on Dec 28, but `master` still has the broken audit step. The fix is on `staging` (2026-12-23) and works only after the next release.
+
+### Security findings
+`npm audit`: 0. `pip-audit`: the same three packages before and after.
+
+| Package | Status |
+|---|---|
+| `orjson` 3.13.0 (via chromadb, langsmith, langgraph-sdk) | PYSEC-2026-4403 to -4406, **no fixed release**. Exposure here is low (see 2026-12-16). Owner decision below |
+| `pillow` 13.0.0 (via docling) | CVE-2026-137940, no fixed release. Not reachable here (see 2026-12-23) |
+| `chromadb` 1.5.9 | Advisories for the HTTP server, no fix. This project uses the embedded client only |
+
+### Updates
+- **Python** (`uv.lock` only): `fastapi` 0.168.5 (faster routing, no API change), `openai` 3.76.1, `docling` / `docling-slim` 2.159.2, `mail-parser` 4.19.0, `httpx2` / `httpcore2` 2.18.4, `pypdfium2` 5.16.1, `python-dotenv` 1.2.5, `jsonpointer` 3.13, `langcodes` 3.5.2, `pylatexenc` 2.12, `regex` 2026.12.31, `rpds-py` 2026.12.2; dev: `coverage` 7.18.1.
+- **Frontend**: `oxlint` 1.100.0 (exact pin kept). The `libc` fields that npm drops from the lockfile were restored.
+
+### Open Dependabot PRs
+- **#244** `vite` 8.4.6: all checks green, no conflict. Safe to merge; not duplicated here.
+- **#215** `@testing-library/user-event` 14.6.10: obsolete, `staging` already has 14.6.15. Can be closed.
+- **#214** `@playwright/test` 1.65.1: needs the Docker image tag and new screenshots in the same change. 1.66.1 is the latest.
+
+### Not applied
+| Package | Now -> available | Why |
+|---|---|---|
+| **orjson -> meteorjson**: `langchain`, `langchain-core`, `langgraph`, `langgraph-sdk`, `langsmith` | 1.5.3 / 1.9.3 / 1.3.1 / 0.4.15 / 0.14.17 -> 1.7.1 / 1.9.8 / 1.3.6 / 0.4.17 / 0.18.4 | **Owner decision, still recommended.** Adds a temporary fork of `orjson`. It also blocks newer `langchain-openai`, `langchain-google-genai` and `langchain-mistralai` |
+| `fastapi` | 0.168.5 -> 0.170.8 | 0.x minors, eleven releases since Dec 27 and four of them today. 0.170 answers `HEAD` on every `GET` route, 0.169.1 changes parameter validation. Wait until it settles |
+| `cryptography`, `flatbuffers`, `uuid-utils` | 50 -> 51, 25 -> 26, 0.19 -> 1.3 | Major, transitive |
+| `httpx`, `typer`, `zstandard`, `annotated-types` | 0.x minors | May break |
+| `numpy`, `torch` + CUDA libraries | 2.5 -> 2.6, 2.15 -> 2.16 | New minors under the ingestion stack; need a real ingestion run |
+| `langgraph-prebuilt` | 1.1.3 -> 1.2.0 | Belongs with the `langgraph` update above |
+| `anyio`, `pybase64`, `polyfactory`, `huggingface-hub` | minor/patch | Published yesterday or today |
+
+### Verification
+After the changes: 753 backend tests, all linters and `mypy`, `uv pip check`, frontend lint, build and 78 unit tests green. Not verified here: live model calls, a docling ingestion run, and the Docker, e2e and visual jobs (CI runs those).
+
+---
+
 ## 2026-12-23
 
 **Summary:** the app on `staging` works. One thing was broken: the weekly security audit could never report a vulnerability (fixed). One new advisory (`pillow`, no release with a fix, not reachable here). The `orjson` advisories still have no upstream fix and wait for the owner's decision.
